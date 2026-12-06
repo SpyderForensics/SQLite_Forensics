@@ -97,7 +97,7 @@ Known Issues:
     output_file = os.path.join(output_folder, "SQBite_Extraction.sqlite")  
    
     # Write records to SQLite Database
-    write_to_sqlite(output_file, db_file, combined_records, combined_recoveredrecords)
+    write_to_sqlite(output_file, db_file, combined_records, combined_recoveredrecords, wal_file)
     
     #Classify the Record Status
     if args.c: 

@@ -3,6 +3,7 @@ import os
 import math
 from collections import defaultdict
 from Modules.findtable import parse_db_for_tables
+from Modules.wal_overlay import build_db_with_wal
 from Modules.btreeinteriorpage_processing import parse_interior_page
 from Modules.btreeleafpage_processing import walparse_leaf_page
 from Modules.parsewalheader import parse_wal_header
@@ -53,8 +54,9 @@ def parse_wal_file(wal_path, db_path):
         total_pages = os.path.getsize(db_path) // page_size
         pointer_pages = calculate_pointermappages(auto_vacuum, page_size, total_pages)
 
-        # Extract table page mappings before parsing WAL frames
-        all_table_pages = parse_db_for_tables(db_file, page_size)
+    # Extract table page mappings before parsing WAL frames.
+    # Use the database with the WAL applied so tables that exist only in the WAL are found.
+    all_table_pages = parse_db_for_tables(build_db_with_wal(db_path, wal_path), page_size)
 
     # Parse the WAL file and process frames
     with open(wal_path, "rb") as wal_file:
@@ -188,6 +190,12 @@ def build_page_table_mapping(db_path, page_size, wal_path, wal_frames, target_pa
         if target_page in table["pages"]:
             return table["table_name"], "WAL"
 
+    # A table's root page never moves, so an older leaf version of it in the WAL
+    # (from before the table grew and the root became an interior page) still belongs to that table
+    for table in all_table_pages:
+        if target_page == table.get("root_page"):
+            return table["table_name"], "WAL"
+
     # Backward traversal through WAL frames (if the page wasn't found in the root pages)
     already_checked_pages = set()
     index = len(wal_frames) - 1
@@ -200,7 +208,10 @@ def build_page_table_mapping(db_path, page_size, wal_path, wal_frames, target_pa
             continue
         already_checked_pages.add(page_number)
 
-        page_data = read_page(page_number, is_wal=True)
+        # Read the page from this frame's actual offset in the WAL
+        with open(wal_path, "rb") as wal_file:
+            wal_file.seek(offset)
+            page_data = wal_file.read(page_size)
         if not page_data:
             continue
 

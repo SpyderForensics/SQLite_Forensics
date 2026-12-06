@@ -107,7 +107,7 @@ def parse_db_for_tables(db_file, page_size):
         table_pages = traverse_table_btree(db_file, root_page, page_size, table_name)
         
         # Store both table name and its pages in the list
-        all_table_pages.append({"table_name": table_name, "pages": table_pages})
+        all_table_pages.append({"table_name": table_name, "pages": table_pages, "root_page": root_page})
 
     return all_table_pages
 

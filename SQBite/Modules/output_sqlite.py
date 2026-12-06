@@ -1,5 +1,6 @@
 import sqlite3
 from Modules.extracttabledefinitions import extract_table_definitions_from_schema
+from Modules.wal_overlay import build_db_with_wal
 from Modules.parsesqliteheader import parse_sqlite_header
 
 def clean_row(row):
@@ -19,7 +20,7 @@ def clean_row(row):
             cleaned_row.append(value)
     return cleaned_row
 
-def write_to_sqlite(output_file, db_file_path, combined_records, combined_recoveredrecords):
+def write_to_sqlite(output_file, db_file_path, combined_records, combined_recoveredrecords, wal_file_path=None):
     """
     Writes extracted records to a SQLite database, preserving column types.
     """
@@ -32,7 +33,9 @@ def write_to_sqlite(output_file, db_file_path, combined_records, combined_recove
     with open(db_file_path, "rb") as db_file:
         header = parse_sqlite_header(db_file)
         page_size = header["page_size"]
-        tables = extract_table_definitions_from_schema(db_file, page_size)
+    # Read the schema from the database with the WAL applied, so tables created
+    # after the last checkpoint (only present in the WAL) get their definitions
+    tables = extract_table_definitions_from_schema(build_db_with_wal(db_file_path, wal_file_path), page_size)
 
     table_columns = {table["name"]: table["columns"] for table in tables}
 
