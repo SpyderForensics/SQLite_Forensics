@@ -200,7 +200,10 @@ def build_page_table_mapping(db_path, page_size, wal_path, wal_frames, target_pa
             continue
         already_checked_pages.add(page_number)
 
-        page_data = read_page(page_number, is_wal=True)
+        # Read the page from this frame's actual offset in the WAL
+        with open(wal_path, "rb") as wal_file:
+            wal_file.seek(offset)
+            page_data = wal_file.read(page_size)
         if not page_data:
             continue
 
